@@ -99,3 +99,29 @@ test.describe('Shapes and images', () => {
     await expect(marker).toHaveAttribute('y', '20')
   })
 })
+
+for (const metadata of ['', ';svgedit_url=100%']) {
+  test(`opening and saving an embedded PNG preserves its data URL${metadata ? ' with a malformed source hint' : ''}`, async ({ page }) => {
+    await visitAndApproveStorage(page)
+    const result = await page.evaluate(async metadata => {
+      const canvas = window.svgEditor.svgCanvas
+      const tile = document.createElement('canvas')
+      tile.width = tile.height = 2
+      tile.getContext('2d').fillRect(0, 0, 2, 2)
+      const png = tile.toDataURL().replace(';base64', metadata + ';base64')
+      const opened = canvas.setSvgString(`<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10">
+        <image href="${png}" width="2" height="2"/>
+      </svg>`)
+      if (!opened) return { opened }
+      const image = new Image()
+      image.src = canvas.getHref(canvas.getSvgContent().querySelector('image'))
+      await image.decode()
+      canvas.setSvgOption('images', 'embed')
+      canvas.setSvgOption('apply', true)
+      const saved = canvas.svgCanvasToString()
+      const reopened = canvas.setSvgString(saved)
+      return { opened, reopened, width: image.naturalWidth, preserved: canvas.getHref(canvas.getSvgContent().querySelector('image')) === png }
+    }, metadata)
+    expect(result).toEqual({ opened: true, reopened: true, width: 2, preserved: true })
+  })
+}
