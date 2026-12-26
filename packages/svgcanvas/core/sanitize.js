@@ -238,6 +238,17 @@ const splitDeclarations = (style) => {
 }
 
 /**
+ * SVG has no `font` attribute, so the shorthand is split into the attributes that exist.
+ * @param {string} value
+ * @returns {Array<[string, string]>} The name and value of each, none if the browser doesn't understand the shorthand
+ */
+const splitFontShorthand = (value) => {
+  const { style } = document.createElement('span')
+  style.font = value
+  return FONT_ATTRIBUTES.map(name => [name, style.getPropertyValue(name)]).filter(([, longhand]) => longhand)
+}
+
+/**
  * Resolves an inline style to one value per property, following the CSS cascade:
  * later declarations win, unless an earlier one is `!important`. The `!important`
  * flag is dropped because it is not valid in a presentation attribute.
@@ -247,15 +258,7 @@ const splitDeclarations = (style) => {
 const parseStyleDeclarations = (style) => {
   const isValid = (name, value) => globalThis.CSS?.supports?.(name, value) ?? true
   const declarations = new Map()
-  splitDeclarations(style).forEach((declaration) => {
-    const colon = declaration.indexOf(':')
-    if (colon === -1) return
-    const name = declaration.slice(0, colon).trim().toLowerCase()
-    const rawValue = declaration.slice(colon + 1).trim()
-    const value = rawValue.replace(/\s*!\s*important$/i, '')
-    if (!name || !value) return
-
-    const important = value !== rawValue
+  const declare = (name, value, important) => {
     const valid = isValid(name, value)
     const previous = declarations.get(name)
     if (previous) {
@@ -264,6 +267,17 @@ const parseStyleDeclarations = (style) => {
       if (previous.valid === valid && previous.important && !important) return
     }
     declarations.set(name, { value, important, valid })
+  }
+  splitDeclarations(style).forEach((declaration) => {
+    const colon = declaration.indexOf(':')
+    if (colon === -1) return
+    const name = declaration.slice(0, colon).trim().toLowerCase()
+    const rawValue = declaration.slice(colon + 1).trim()
+    const value = rawValue.replace(/\s*!\s*important$/i, '')
+    if (!name || !value) return
+
+    const longhands = name === 'font' ? splitFontShorthand(value) : [[name, value]]
+    longhands.forEach(([longhand, longhandValue]) => declare(longhand, longhandValue, value !== rawValue))
   })
   return declarations
 }

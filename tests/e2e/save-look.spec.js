@@ -46,6 +46,7 @@ for (const [name, content] of Object.entries({
     <path d="M0 0 10 10"/></pattern><rect id="shape" x="60" y="60" width="90" height="60" fill="url(#hatch)"/>`,
   'with an ry of 0': '<rect id="shape" x="60" y="60" width="90" height="60" rx="20" ry="0"/>',
   'with an rx of 0': '<rect id="shape" x="60" y="60" width="90" height="60" rx="0" ry="20"/>',
+  'that is text with a font shorthand': '<g font-weight="bold"><text id="shape" x="60" y="100" style="font: italic 40px serif">Text</text></g>',
   'with an ry of 0 and an rx from a style sheet': '<style>.round { rx: 20px }</style><rect id="shape" class="round" x="60" y="60" width="90" height="60" ry="0"/>'
 })) {
   test(`saving keeps the look of a shape ${name}`, async ({ page }) => {
