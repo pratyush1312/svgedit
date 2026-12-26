@@ -15,6 +15,7 @@ import {
   setHref,
   getHref,
   getLocalHrefId,
+  getElement,
   preventClickDefault,
   toXml,
   walkTree,
@@ -1313,7 +1314,9 @@ const createUniquifyElems = canvas => g => {
   // Problem #1: if svg_1 gets renamed, we do not update the polyline's se:connector attribute
   // Problem #2: if the polyline svg_7 gets renamed, we do not update the marker id nor the polyline's marker-end attribute
   const refElems = [
+    'a',
     'filter',
+    'image',
     'linearGradient',
     'pattern',
     'radialGradient',
@@ -1321,6 +1324,20 @@ const createUniquifyElems = canvas => g => {
     'textPath',
     'use'
   ]
+
+  const importHrefId = href => {
+    const local = getLocalHrefId(href)
+    if (local !== null) return local
+    // Browsers differ on non-ASCII escapes. Prefer an exact ID when both
+    // spellings exist, otherwise try the UTF-8 target before renaming it.
+    const raw = href.slice(1)
+    if (!/%[89a-f][0-9a-f]/i.test(raw) || getElement(raw, g)) return raw
+    try {
+      return decodeURIComponent(raw)
+    } catch {
+      return raw
+    }
+  }
 
   walkTree(g, n => {
     // if it's an element node
@@ -1358,11 +1375,9 @@ const createUniquifyElems = canvas => g => {
         if (attr) ariaRefs.push(attr)
       }
 
-      // check xlink:href now
       const href = canvas.getHref(n)
-      // TODO: what if an <image> or <a> element refers to an element internally?
-      if (href && refElems.includes(n.nodeName)) {
-        const refid = href.substr(1)
+      if (href?.startsWith('#') && refElems.includes(n.nodeName)) {
+        const refid = importHrefId(href)
         if (refid) {
           if (!(refid in ids)) {
             // add this id to our map
