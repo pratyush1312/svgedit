@@ -45,10 +45,7 @@ class MainMenu {
    * @returns {boolean} Whether there were problems saving the document properties
    */
   saveDocProperties (e) {
-    // set title
     const { title, w, h, save } = e.detail
-    // set document title
-    this.editor.svgCanvas.setDocumentTitle(title)
 
     if (w !== 'fit' && !isValidUnit('width', w)) {
       seAlert(this.editor.i18next.t('notification.invalidAttrValGiven'))
@@ -62,6 +59,8 @@ class MainMenu {
       seAlert(this.editor.i18next.t('notification.noContentToFitTo'))
       return false
     }
+    // set document title
+    this.editor.svgCanvas.setDocumentTitle(title)
     // Set image save option
     this.editor.configObj.pref('img_save', save)
     this.editor.updateCanvas()
