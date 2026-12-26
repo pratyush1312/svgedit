@@ -207,7 +207,7 @@ test.describe('PDF export outside Chrome', () => {
 
 test('PNG and PDF export support embedded HTML alongside SVG shapes', async ({ page }) => {
   await visitAndApproveStorage(page)
-  const { colors, header } = await page.evaluate(async () => {
+  const { colors, bytes } = await page.evaluate(async () => {
     const canvas = window.svgEditor.svgCanvas
     canvas.setSvgString(`<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40">
       <rect width="80" height="40" fill="red"/>
@@ -225,9 +225,20 @@ test('PNG and PDF export support embedded HTML alongside SVG shapes', async ({ p
     ctx.drawImage(png, 0, 0)
     const colors = [30, 60].map(x => Array.from(ctx.getImageData(x, 30, 1, 1).data))
     const pdf = await canvas.exportPDF('', 'arraybuffer')
-    const header = new TextDecoder().decode(pdf.output.slice(0, 5))
-    return { colors, header }
+    return { colors, bytes: Array.from(new Uint8Array(pdf.output)) }
   })
-  expect(header).toBe('%PDF-')
   expect(colors).toEqual([[0, 0, 255, 255], [255, 0, 0, 255]])
+
+  // jsPDF writes this opaque PNG as an uncompressed RGB image. Check the page
+  // draws it and sample the same two pixels from the embedded image stream.
+  const pdf = Buffer.from(bytes)
+  const content = pdf.toString('latin1')
+  expect(content).toContain('/I0 Do')
+  const image = content.match(/\/Subtype \/Image\s+\/Width 80\s+\/Height 40\s+\/ColorSpace \/DeviceRGB[^>]*>>\s*stream\r?\n/)
+  expect(image).toBeTruthy()
+  const start = image.index + image[0].length
+  for (const [index, x] of [30, 60].entries()) {
+    const offset = start + (30 * 80 + x) * 3
+    expect([...pdf.subarray(offset, offset + 3)]).toEqual(colors[index].slice(0, 3))
+  }
 })

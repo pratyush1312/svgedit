@@ -1116,20 +1116,31 @@ const convertImagesToBase64 = async svgElement => {
   await Promise.all(promises)
 }
 
-// Chromium cannot read back a canvas painted from a blob URL containing
-// foreignObject. Use a self-contained SVG data URL for that case only.
 const renderExportImage = async (svg, source, render) => {
-  const url = svg.querySelector('foreignObject')
-    ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source)
-    : URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }))
+  const hasHtml = svg.querySelector('foreignObject')
+  const url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }))
+  const image = new Image()
   try {
-    const image = new Image()
     image.src = url
     await image.decode()
-    render(image)
+    if (hasHtml) {
+      // Firefox can export directly from a blob, including on hosts that disallow
+      // data URLs. Chromium decodes the blob but cannot read its pixels back.
+      // Check before drawing to the export canvas, which must remain readable.
+      const probe = document.createElement('canvas')
+      probe.width = probe.height = 1
+      const ctx = probe.getContext('2d')
+      ctx.drawImage(image, 0, 0, 1, 1)
+      ctx.getImageData(0, 0, 1, 1)
+    }
+  } catch (err) {
+    if (!hasHtml || !['SecurityError', 'EncodingError'].includes(err.name)) throw err
+    image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source)
+    await image.decode()
   } finally {
-    if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+    URL.revokeObjectURL(url)
   }
+  render(image)
 }
 
 /**
