@@ -77,7 +77,7 @@ export interface BBox {
 
 export interface EditorContext {
   getSvgContent(): SVGSVGElement
-  addSVGElementsFromJson(data: SVGElementJSON): Element
+  addSVGElementsFromJson: SvgCanvas['addSVGElementsFromJson']
   getSelectedElements(): Element[]
   getDOMDocument(): HTMLDocument
   getDOMContainer(): HTMLElement
@@ -169,6 +169,7 @@ export default class SvgCanvas {
   addSVGElementsFromJson(data: SVGElementInput | string): Element | Text
   getJsonFromSvgElements(node: Element): SVGElementSnapshot
   getJsonFromSvgElements(node: Text): string
+  getJsonFromSvgElements(node: Comment | null): null
   getJsonFromSvgElements(node: Node | null): SVGElementSnapshot | string | null
   getId(): string
   getNextId(): string
