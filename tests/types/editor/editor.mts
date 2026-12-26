@@ -1,4 +1,4 @@
-import type { BBox, IssueCode, RasterExportResult } from '@svgedit/svgcanvas'
+import type { BBox, HistoryCommand, IssueCode, RasterExportResult } from '@svgedit/svgcanvas'
 import Editor, { type EditorConfig } from 'svgedit'
 
 const container = document.getElementById('container')
@@ -24,6 +24,25 @@ if (editor.svgCanvas) {
   type Assert<T extends true> = T
   type CurrentIdIsString = Assert<Equal<ReturnType<typeof editor.svgCanvas.getId>, string>>
   type NextIdIsString = Assert<Equal<ReturnType<typeof editor.svgCanvas.getNextId>, string>>
+  const aligned = editor.svgCanvas.alignSelectedElements('c', 'page', false)
+  type AlignmentResult = Assert<Equal<typeof aligned, HistoryCommand | undefined>>
+  const label: string | undefined = aligned?.getText()
+  void label
+  editor.svgCanvas.alignSelectedElements('bottom', 'largest')
+  editor.svgCanvas.alignSelectedElements('dh', 'selected')
+  editor.svgCanvas.alignSelectedElements('distrib_verti', 'smallest')
+  editor.svgCanvas.flipSelectedElements(-1, 1)
+  editor.svgCanvas.flipSelectedElements(1, -1)
+  const moved = editor.svgCanvas.moveSelectedElements(10, 20)
+  type MoveResult = Assert<Equal<typeof moved, HistoryCommand | undefined>>
+  // @ts-expect-error Unknown alignment
+  editor.svgCanvas.alignSelectedElements('diagonal', 'page')
+  // @ts-expect-error Unknown reference
+  editor.svgCanvas.alignSelectedElements('l', 'window')
+  // @ts-expect-error Undo flag must be a boolean
+  editor.svgCanvas.alignSelectedElements('t', 'page', 'false')
+  // @ts-expect-error Flip factors must be numeric
+  editor.svgCanvas.flipSelectedElements('horizontal', 1)
   const visible = editor.svgCanvas.getVisibleElements(editor.svgCanvas.getSvgContent())
   editor.svgCanvas.selectAllInCurrentLayer()
   const selected = editor.svgCanvas.getSelectedElements()
@@ -60,13 +79,13 @@ if (editor.svgCanvas) {
   editor.svgCanvas.getNextId('prefix')
 
   const canvas = editor.svgCanvas
-  const label = canvas.addSVGElementsFromJson({
+  const textElement = canvas.addSVGElementsFromJson({
     element: 'text',
     attr: { x: 20, fill: 'blue' },
     children: ['Hello ', { element: 'tspan', children: ['world'] }]
   })
-  type Label = Assert<Equal<typeof label, Element>>
-  const snapshot = canvas.getJsonFromSvgElements(label)
+  type TextElement = Assert<Equal<typeof textElement, Element>>
+  const snapshot = canvas.getJsonFromSvgElements(textElement)
   type Snapshot = Assert<Equal<typeof snapshot, import('@svgedit/svgcanvas').SVGElementSnapshot>>
   type Attribute = Assert<Equal<typeof snapshot.attr.x, string>>
   const restored = canvas.addSVGElementsFromJson(snapshot)
