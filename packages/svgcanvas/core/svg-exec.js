@@ -1116,6 +1116,22 @@ const convertImagesToBase64 = async svgElement => {
   await Promise.all(promises)
 }
 
+// Chromium cannot read back a canvas painted from a blob URL containing
+// foreignObject. Use a self-contained SVG data URL for that case only.
+const renderExportImage = async (svg, source, render) => {
+  const url = svg.querySelector('foreignObject')
+    ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(source)
+    : URL.createObjectURL(new Blob([source], { type: 'image/svg+xml;charset=utf-8' }))
+  try {
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    render(image)
+  } finally {
+    if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+  }
+}
+
 /**
  * Generates a raster image (PNG, JPEG, etc.) from the SVG content.
  * @param {string} [imgType='PNG'] - The image type to generate.
@@ -1139,11 +1155,6 @@ const rasterExport = (
     convertImagesToBase64(svgClone)
       .then(() => {
         const svgData = new XMLSerializer().serializeToString(svgClone)
-        const svgBlob = new Blob([svgData], {
-          type: 'image/svg+xml;charset=utf-8'
-        })
-        const url = URL.createObjectURL(svgBlob)
-
         const canvas = document.createElement('canvas')
         const ctx = canvas.getContext('2d')
         if (!ctx) {
@@ -1157,8 +1168,7 @@ const rasterExport = (
         canvas.width = width
         canvas.height = height
 
-        const img = new Image()
-        img.onload = () => {
+        return renderExportImage(svgClone, svgData, img => {
           // These formats have no transparency, so empty areas would turn black.
           // Icons can have it, so an ICO request is left alone.
           if (['JPEG', 'BMP'].includes(imgType.toUpperCase())) {
@@ -1166,10 +1176,8 @@ const rasterExport = (
             ctx.fillRect(0, 0, canvas.width, canvas.height)
           }
           ctx.drawImage(img, 0, 0, width, height)
-          URL.revokeObjectURL(url)
 
           const datauri = canvas.toDataURL(mimeType, quality)
-          let blobUrl
 
           const onExportComplete = blobUrl => {
             const exportObj = {
@@ -1191,20 +1199,16 @@ const rasterExport = (
 
           canvas.toBlob(
             blob => {
-              blobUrl = URL.createObjectURL(blob)
-              onExportComplete(blobUrl)
+              if (!blob) {
+                reject(new Error('Failed to encode the exported image'))
+                return
+              }
+              onExportComplete(URL.createObjectURL(blob))
             },
             mimeType,
             quality
           )
-        }
-
-        img.onerror = err => {
-          console.error('Failed to load SVG into image element:', err)
-          reject(err)
-        }
-
-        img.src = url
+        })
       })
       .catch(reject)
   })
@@ -1229,20 +1233,13 @@ const exportPDF = (
     convertImagesToBase64(svgElement)
       .then(() => {
         const svgData = new XMLSerializer().serializeToString(svgElement)
-        const svgBlob = new Blob([svgData], {
-          type: 'image/svg+xml;charset=utf-8'
-        })
-        const url = URL.createObjectURL(svgBlob)
-
         const canvas = document.createElement('canvas')
         const ctx = canvas.getContext('2d')
         canvas.width = res.w
         canvas.height = res.h
 
-        const img = new Image()
-        img.onload = () => {
+        return renderExportImage(svgElement, svgData, img => {
           ctx.drawImage(img, 0, 0, res.w, res.h)
-          URL.revokeObjectURL(url)
 
           const imgData = canvas.toDataURL('image/png')
           const doc = new JsPDF({ orientation, unit, format: [res.w, res.h] })
@@ -1261,14 +1258,7 @@ const exportPDF = (
 
           svgCanvas.call('exportedPDF', obj)
           resolve(obj)
-        }
-
-        img.onerror = err => {
-          error('Failed to load SVG into image element', err, 'svg-exec')
-          reject(err)
-        }
-
-        img.src = url
+        })
       })
       .catch(reject)
   })
