@@ -15,6 +15,7 @@ import {
   setHref,
   getHref,
   getLocalHrefId,
+  getElement,
   preventClickDefault,
   toXml,
   walkTree,
@@ -1315,6 +1316,7 @@ const createUniquifyElems = canvas => g => {
   const refElems = [
     'a',
     'filter',
+    'image',
     'linearGradient',
     'pattern',
     'radialGradient',
@@ -1322,6 +1324,20 @@ const createUniquifyElems = canvas => g => {
     'textPath',
     'use'
   ]
+
+  const importHrefId = href => {
+    const local = getLocalHrefId(href)
+    if (local !== null) return local
+    // Browsers differ on non-ASCII escapes. Prefer an exact ID when both
+    // spellings exist, otherwise try the UTF-8 target before renaming it.
+    const raw = href.slice(1)
+    if (!/%[89a-f][0-9a-f]/i.test(raw) || getElement(raw, g)) return raw
+    try {
+      return decodeURIComponent(raw)
+    } catch {
+      return raw
+    }
+  }
 
   walkTree(g, n => {
     // if it's an element node
@@ -1361,8 +1377,7 @@ const createUniquifyElems = canvas => g => {
 
       const href = canvas.getHref(n)
       if (href?.startsWith('#') && refElems.includes(n.nodeName)) {
-        // Match setUseData's lookup for ambiguous URL fragments.
-        const refid = getLocalHrefId(href) ?? href.slice(1)
+        const refid = importHrefId(href)
         if (refid) {
           if (!(refid in ids)) {
             // add this id to our map

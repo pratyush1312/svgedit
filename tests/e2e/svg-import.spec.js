@@ -175,3 +175,26 @@ test('import remaps encoded local hrefs to the new IDs and keeps external links'
   const expected = { renamed: true, local: [true, true, true], external: 'https://example.org/#track' }
   expect(result).toEqual([expected, expected])
 })
+
+test('import remaps local image and UTF-8 references without guessing at literal IDs', async ({ page }) => {
+  await visitAndApproveStorage(page)
+  const result = await page.evaluate(() => {
+    const canvas = window.svgEditor.svgCanvas
+    canvas.importSvgString(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40">
+      <rect id="café" width="5" height="5"/>
+      <circle id="π" r="4"/>
+      <path id="%CF%80" d="M0 0H20"/>
+      <ellipse id="bad%C3" rx="2" ry="4"/>
+      <image href="#caf%C3%A9" width="10" height="10"/>
+      <use href="#caf%C3%A9"/>
+      <use href="#%CF%80"/>
+      <use href="#bad%C3"/>
+    </svg>`, true)
+    const symbol = canvas.getSvgContent().querySelector('symbol')
+    return Array.from(symbol.querySelectorAll('image, use'), el => {
+      const id = canvas.getHref(el).slice(1)
+      return canvas.getElement(id)?.localName
+    })
+  })
+  expect(result).toEqual(['rect', 'rect', 'path', 'ellipse'])
+})
