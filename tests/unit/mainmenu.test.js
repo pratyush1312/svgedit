@@ -76,6 +76,7 @@ describe('MainMenu', () => {
     expect(result).toBe(false)
     expect(globalThis.seAlert).toHaveBeenCalled()
     expect(editor.svgCanvas.setResolution).not.toHaveBeenCalled()
+    expect(editor.svgCanvas.setDocumentTitle).not.toHaveBeenCalled()
   })
 
   it('saves document properties and hides the dialog', () => {

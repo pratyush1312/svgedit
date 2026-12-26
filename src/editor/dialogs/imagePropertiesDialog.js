@@ -103,6 +103,8 @@ export class SeImgPropDialog extends HTMLElement {
             for (const attr of ['title', 'width', 'height', 'save']) {
               if (this.hasAttribute(attr)) this.attributeChangedCallback(attr, null, this.getAttribute(attr))
             }
+            this.$canvasWidth.parentElement.classList.remove('error')
+            this.$canvasHeight.parentElement.classList.remove('error')
             this.$dialog.open()
           } else {
             this.$dialog.close()
