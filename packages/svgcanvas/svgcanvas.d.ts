@@ -12,6 +12,18 @@ export interface SVGElementJSON {
   namespace?: string
 }
 
+export interface SVGElementInput extends Omit<SVGElementJSON, 'attr' | 'children'> {
+  attr?: Record<string, string | number | undefined>
+  children?: Array<SVGElementInput | string>
+}
+
+/** DOM attributes are read back as strings. Text nodes keep their position among the children. */
+export interface SVGElementSnapshot {
+  element: string
+  attr: Record<string, string>
+  children: Array<SVGElementSnapshot | string>
+}
+
 export interface Config {
   canvasName?: string
   canvas_expansion?: number
@@ -152,6 +164,12 @@ export default class SvgCanvas {
   setSvgOption(key: 'apply', value: boolean): void
   getSvgContent(): SVGSVGElement
   getSvgRoot(): SVGSVGElement
+  addSVGElementsFromJson(data: SVGElementInput): Element
+  addSVGElementsFromJson(data: string): Text
+  addSVGElementsFromJson(data: SVGElementInput | string): Element | Text
+  getJsonFromSvgElements(node: Element): SVGElementSnapshot
+  getJsonFromSvgElements(node: Text): string
+  getJsonFromSvgElements(node: Node | null): SVGElementSnapshot | string | null
   getId(): string
   getNextId(): string
   getSvgString(): string

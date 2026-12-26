@@ -108,3 +108,27 @@ editor.setConfig({ dimensions: [320] })
 editor.setConfig({ userExtensions: ['example.js'] })
 // @ts-expect-error The canvas is nullable until initialized.
 editor.svgCanvas.getSvgString()
+
+if (editor.svgCanvas) {
+  const canvas = editor.svgCanvas
+  const label = canvas.addSVGElementsFromJson({
+    element: 'text',
+    attr: { x: 20, fill: 'blue' },
+    children: ['Hello ', { element: 'tspan', children: ['world'] }]
+  })
+  label satisfies Element
+  const snapshot = canvas.getJsonFromSvgElements(label)
+  snapshot.attr.x satisfies string
+  canvas.addSVGElementsFromJson(snapshot) satisfies Element
+  const text = canvas.addSVGElementsFromJson('plain text')
+  text satisfies Text
+  canvas.getJsonFromSvgElements(text) satisfies string
+  const child = snapshot.children[0]
+  canvas.addSVGElementsFromJson(child) satisfies Element | Text
+  // @ts-expect-error Element descriptions need a tag name.
+  canvas.addSVGElementsFromJson({ attr: { x: 20 } })
+  // @ts-expect-error Nested children must be text or element descriptions.
+  canvas.addSVGElementsFromJson({ element: 'g', children: [42] })
+  // @ts-expect-error Comments do not serialize to element descriptions.
+  canvas.getJsonFromSvgElements(document.createComment('note')) satisfies { element: string }
+}
