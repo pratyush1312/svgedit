@@ -622,7 +622,7 @@ const createSetSvgString = canvas => (xmlString, options = false) => {
     Array.prototype.forEach.call(elements, image => {
       preventClickDefault(image)
       const val = canvas.getHref(image)
-      if (val && !/^data:/i.test(val)) {
+      if (val && !/^data:/i.test(val.trim())) {
         canvas.embedImage(val)
       }
     })
