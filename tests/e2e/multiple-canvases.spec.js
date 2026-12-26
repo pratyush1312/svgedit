@@ -236,6 +236,34 @@ test('loading an earlier canvas keeps its references and history separate', asyn
   })
 })
 
+test('linked gradients inherit stops only from their own drawing', async ({ page }) => {
+  const result = await page.evaluate(() => {
+    const a = window.makeCanvas('a', [160, 100])
+    const b = window.makeCanvas('b', [160, 100])
+    const draw = (canvas, color) => {
+      canvas.setSvgString(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="100">
+        <defs>
+          <linearGradient id="base"><stop stop-color="${color}"/></linearGradient>
+          <linearGradient id="middle" href="#base"/>
+          <radialGradient id="paint" href="#middle"/>
+        </defs>
+        <rect width="100" height="50" fill="url(#paint)"/>
+      </svg>`)
+    }
+    draw(a, '#ff0000')
+    draw(b, '#0000ff')
+    const read = canvas => {
+      const radialGradient = canvas.getSvgContent().querySelector('radialGradient')
+      const paint = new canvas.constructor.Paint({ radialGradient })
+      return paint.radialGradient.querySelector('stop')?.getAttribute('stop-color') ?? null
+    }
+    const colors = [read(a), read(b)]
+    b.getSvgContent().querySelector('#base').remove()
+    return [...colors, read(b)]
+  })
+  expect(result).toEqual(['#ff0000', '#0000ff', null])
+})
+
 test('opening a new document only resets the requested canvas', async ({ page }) => {
   const result = await page.evaluate(() => {
     const drawing = id => `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="80">
