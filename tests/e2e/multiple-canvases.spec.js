@@ -258,10 +258,15 @@ test('linked gradients inherit stops only from their own drawing', async ({ page
       return paint.radialGradient.querySelector('stop')?.getAttribute('stop-color') ?? null
     }
     const colors = [read(a), read(b)]
+    const nested = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    nested.id = 'svgcontent'
+    b.getSvgContent().querySelector('defs').append(nested)
+    nested.append(b.getSvgContent().querySelector('radialGradient'))
+    colors.push(read(b))
     b.getSvgContent().querySelector('#base').remove()
     return [...colors, read(b)]
   })
-  expect(result).toEqual(['#ff0000', '#0000ff', null])
+  expect(result).toEqual(['#ff0000', '#0000ff', '#0000ff', null])
 })
 
 test('opening a new document only resets the requested canvas', async ({ page }) => {

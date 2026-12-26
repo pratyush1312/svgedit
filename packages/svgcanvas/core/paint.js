@@ -34,7 +34,7 @@ export default class Paint {
     if (!gradient?.cloneNode) return null
     // Linked gradients in separate drawings can share the same IDs. A missing
     // stop template in one drawing must not resolve against another drawing.
-    const root = gradient.closest?.('svg#svgcontent') || gradient.ownerDocument || document
+    const root = gradient.closest?.('svg#svgroot > svg#svgcontent') || gradient.ownerDocument || document
     const visited = new Set()
     const clone = gradient.cloneNode(true)
 
