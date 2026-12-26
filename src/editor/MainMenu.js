@@ -98,7 +98,10 @@ class MainMenu {
     // set grid setting
     this.editor.configObj.curConfig.gridSnapping = gridsnappingon
     this.editor.configObj.curConfig.snappingStep = gridsnappingstep
-    this.editor.configObj.curConfig.gridColor = gridcolor
+    // The grid can't be drawn with a color that the browser doesn't know
+    if (globalThis.CSS?.supports?.('color', gridcolor) ?? true) {
+      this.editor.configObj.curConfig.gridColor = gridcolor
+    }
     this.editor.configObj.curConfig.showRulers = showrulers
     this.editor.rulers.display(showrulers)
     if (this.editor.configObj.curConfig.showRulers) {
