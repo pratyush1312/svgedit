@@ -617,28 +617,13 @@ const createSetSvgString = canvas => (xmlString, options = false) => {
       canvas.call('unsetnonce')
     }
 
-    // change image href vals if possible
+    // Only linked images need encoding. Re-encoding a data URL would embed
+    // the previous image again in the svgedit_url metadata on each save.
     const elements = content.querySelectorAll('image')
     Array.prototype.forEach.call(elements, image => {
       preventClickDefault(image)
       const val = canvas.getHref(image)
-      if (val) {
-        if (val.startsWith('data:')) {
-          // Check if an SVG-edit data URI
-          const m = val.match(/svgedit_url=(.*?);/)
-          // const m = val.match(/svgedit_url=(?<url>.*?);/);
-          if (m) {
-            const url = decodeURIComponent(m[1])
-            // const url = decodeURIComponent(m.groups.url);
-            const iimg = new Image()
-            iimg.addEventListener('load', () => {
-              // Set the href attribute to the data URL
-              setHref(image, val)
-            })
-            iimg.src = url
-          }
-        }
-        // Add to encodableImages if it loads
+      if (val && !/^data:/i.test(val.trim())) {
         canvas.embedImage(val)
       }
     })
