@@ -1313,6 +1313,7 @@ const createUniquifyElems = canvas => g => {
   // Problem #1: if svg_1 gets renamed, we do not update the polyline's se:connector attribute
   // Problem #2: if the polyline svg_7 gets renamed, we do not update the marker id nor the polyline's marker-end attribute
   const refElems = [
+    'a',
     'filter',
     'linearGradient',
     'pattern',
@@ -1358,11 +1359,10 @@ const createUniquifyElems = canvas => g => {
         if (attr) ariaRefs.push(attr)
       }
 
-      // check xlink:href now
       const href = canvas.getHref(n)
-      // TODO: what if an <image> or <a> element refers to an element internally?
-      if (href && refElems.includes(n.nodeName)) {
-        const refid = href.substr(1)
+      if (href?.startsWith('#') && refElems.includes(n.nodeName)) {
+        // Match setUseData's lookup for ambiguous URL fragments.
+        const refid = getLocalHrefId(href) ?? href.slice(1)
         if (refid) {
           if (!(refid in ids)) {
             // add this id to our map

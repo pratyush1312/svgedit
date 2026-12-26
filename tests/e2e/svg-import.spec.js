@@ -149,3 +149,29 @@ test('importing keeps a gradient that a style sheet refers to', async ({ page })
   const gradient = await page.locator('#svgcontent symbol linearGradient').getAttribute('id')
   expect(await shape.evaluate(path => getComputedStyle(path).fill)).toContain(`#${gradient}`)
 })
+
+test('import remaps encoded local hrefs to the new IDs and keeps external links', async ({ page }) => {
+  await visitAndApproveStorage(page)
+  const result = await page.evaluate(() => {
+    const canvas = window.svgEditor.svgCanvas
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="80" height="40">
+      <defs><path id="track" d="M0 20H80"/></defs>
+      <use href="#tr%61ck"/>
+      <text><textPath xlink:href="#tr%61ck">Hello</textPath></text>
+      <a href="#track"><circle r="5"/></a>
+      <a href="https://example.org/#track"><rect width="5" height="5"/></a>
+    </svg>`
+    canvas.importSvgString(svg, true)
+    const read = () => {
+      const symbol = canvas.getSvgContent().querySelector('symbol')
+      const target = '#' + symbol.querySelector('path').id
+      const refs = Array.from(symbol.querySelectorAll('use, textPath, a'), el => canvas.getHref(el))
+      return { renamed: target !== '#track', local: refs.slice(0, 3).map(ref => ref === target), external: refs[3] }
+    }
+    const imported = read()
+    canvas.setSvgString(canvas.getSvgString())
+    return [imported, read()]
+  })
+  const expected = { renamed: true, local: [true, true, true], external: 'https://example.org/#track' }
+  expect(result).toEqual([expected, expected])
+})
