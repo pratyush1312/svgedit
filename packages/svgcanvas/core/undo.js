@@ -4,7 +4,7 @@
  * @license MIT
  * @copyright 2011 Jeff Schiller
  */
-import { remapStyleSelectors } from './clipboard.js'
+import { remapStyleSelectors, remapUrlReferences, urlAttributes } from './clipboard.js'
 import * as draw from './draw.js'
 import * as hstry from './history.js'
 import { NS } from './namespaces.js'
@@ -189,7 +189,7 @@ const renameElement = (svgCanvas, elem, newId, recordHistory) => {
         return false
       }
     }
-    for (const ref of content.querySelectorAll('a, use, textPath')) {
+    for (const ref of content.querySelectorAll('a, use, textPath, linearGradient, radialGradient, pattern, feImage')) {
       if (ref.namespaceURI !== NS.SVG || !matchesTarget(ref, getHref(ref))) continue
       const previous = { href: ref.getAttribute('href') }
       // Scripts can add xlink:href after import. Keep a matching fallback
@@ -212,11 +212,29 @@ const renameElement = (svgCanvas, elem, newId, recordHistory) => {
         batch.notifySubcommands = false
       }
     }
+    // Use the URL fragment rather than the CSS selector spelling. Quotes
+    // and parentheses must be safe in both quoted and bare url() values.
+    const urls = new Map([[oldId, newHref.slice(1).replace(/["'\\\f()]/g, escapeCssChar)]])
+    for (const ref of [content, ...content.querySelectorAll('*')]) {
+      const previous = {}
+      for (const attr of ref.attributes) {
+        if (!urlAttributes.has(attr.name)) continue
+        const value = attr.value
+        const updated = remapUrlReferences(value, urls)
+        if (updated === value) continue
+        previous[attr.name] = value
+        attr.value = updated
+      }
+      if (batch && Object.keys(previous).length) {
+        batch.addSubCommand(new hstry.ChangeElementCommand(ref, previous))
+        batch.notifySubcommands = false
+      }
+    }
     // ID selectors use the literal ID, while href selectors match the encoded fragment.
     const ids = new Map([[oldId, elem.id.replace(/^[\d-]|[^\w-]/gu, escapeCssChar)]])
     for (const style of content.querySelectorAll('style')) {
       const css = style.textContent
-      const updated = remapStyleSelectors(css, ids, hrefs)
+      const updated = remapStyleSelectors(remapUrlReferences(css, urls), ids, hrefs)
       if (updated === css) continue
       style.textContent = updated
       batch?.addSubCommand(new hstry.ChangeElementCommand(style, { '#text': css }))
