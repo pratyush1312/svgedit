@@ -7,7 +7,7 @@
  */
 
 import { getReverseNS, NS } from './namespaces.js'
-import { getHref, getRefElem, setHref, getUrlFromAttr } from './utilities.js'
+import { getHref, getRefElem, setHref, getUrlFromAttr, pathPaintProperties } from './utilities.js'
 import { warn } from '../common/logger.js'
 
 const REVERSE_NS = getReverseNS()
@@ -354,18 +354,18 @@ const toTransformAttribute = (value) => {
   }
 }
 
-// An SVG being opened has no active stylesheets yet. Parse their transform
-// selectors once, only if the drawing contains an important inline matrix.
-const transformMatcher = root => {
-  const selectors = []
+// An SVG being opened has no active stylesheets yet. Parse their rules
+// once to check for conflicts with inline transforms or path paint.
+const styleMatcher = root => {
+  const declarations = []
   const collect = rules => {
     for (const rule of rules) {
-      if (rule.selectorText && rule.style?.transform) selectors.push(rule.selectorText)
+      if (rule.selectorText && rule.style) declarations.push(rule)
       if (rule.cssRules) collect(rule.cssRules)
     }
   }
   for (const style of root.querySelectorAll('style')) {
-    // An inactive sheet cannot override the editable SVG transform.
+    // An inactive sheet cannot override a presentation attribute.
     const media = style.getAttribute('media')
     if (media && globalThis.matchMedia?.(media).matches === false) continue
     if (!globalThis.CSSStyleSheet?.prototype.replaceSync) return () => true
@@ -373,9 +373,10 @@ const transformMatcher = root => {
     sheet.replaceSync(style.textContent)
     collect(sheet.cssRules)
   }
-  return elem => selectors.some(selector => {
+  return (elem, name) => declarations.some(rule => {
+    if (!rule.style.getPropertyValue(name)) return false
     try {
-      return elem.matches(selector)
+      return elem.matches(rule.selectorText)
     } catch {
       // A sheet can declare namespace prefixes that matches() cannot resolve.
       return true
@@ -530,10 +531,12 @@ const sanitizeNode = (node, context) => {
             }
             // Keep the inline override only where a stylesheet would win on reopen.
             // Otherwise the editor needs an editable SVG transform attribute.
-            if (name === 'transform' && important && valid && /^matrix\([\d.,eE+\s-]+\)$/.test(value)) {
-              context.matchesTransform ??= transformMatcher(context.root)
-              if (context.matchesTransform(node)) {
-                node.style.setProperty(name, value, 'important')
+            const matrix = name === 'transform' && important && /^matrix\([\d.,eE+\s-]+\)$/.test(value)
+            const pathPaint = elementName === 'path' && pathPaintProperties.includes(name)
+            if (valid && (matrix || pathPaint)) {
+              context.matchesStyle ??= styleMatcher(context.root)
+              if (context.matchesStyle(node, name)) {
+                node.style.setProperty(name, value, important ? 'important' : '')
                 return
               }
             }
